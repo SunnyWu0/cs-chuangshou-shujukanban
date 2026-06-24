@@ -1,0 +1,9 @@
+.vscode/
+# Node
+node_modules/
+npm-debug.log*
+# OS
+.DS_Store
+Thumbs.db
+# env
+.env

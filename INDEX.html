@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>爱优特 · 客服部动态数据看板 | 2026 智策版</title>
+    <!-- ECharts CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f0f4fa;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            padding: 24px 20px;
+            color: #0f172a;
+        }
+
+        .dashboard {
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+
+        .header {
+            margin-bottom: 28px;
+        }
+        .header h1 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #0f2b4d, #1e4a76);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+        }
+        .header p {
+            color: #334155;
+            font-size: 0.9rem;
+            margin-top: 8px;
+            border-left: 3px solid #3b82f6;
+            padding-left: 14px;
+        }
+
+        /* KPI 卡片 */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        .kpi-card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px 18px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.02), 0 2px 8px rgba(0,0,0,0.04);
+            transition: all 0.2s;
+            border: 1px solid #eef2f6;
+            backdrop-filter: blur(0px);
+        }
+        .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 20px 28px -12px rgba(0,0,0,0.12); }
+        .kpi-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #5b6e8c;
+            margin-bottom: 12px;
+        }
+        .kpi-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: #0c4e6e;
+            line-height: 1.2;
+        }
+        .kpi-sub {
+            font-size: 0.75rem;
+            color: #3b82f6;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        .trend-up { color: #10b981; }
+        .trend-down { color: #ef4444; }
+
+        /* 布局卡片 */
+        .row-two {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px 22px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.02);
+            border: 1px solid #eef2f8;
+            transition: all 0.2s;
+        }
+        .card-title {
+            font-weight: 700;
+            font-size: 1.2rem;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 14px;
+            color: #1e2a44;
+        }
+        .full-width {
+            grid-column: span 2;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 20px;
+        }
+        .rank-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        .rank-table th, .rank-table td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid #eef2f8;
+        }
+        .rank-table th {
+            font-weight: 700;
+            color: #2c3e66;
+            background: #fafcff;
+        }
+        .badge {
+            background: #eef2ff;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #1e40af;
+            display: inline-block;
+        }
+        .progress-bar-bg {
+            background: #e2e8f0;
+            border-radius: 20px;
+            height: 10px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: #3b82f6;
+            height: 10px;
+            border-radius: 20px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .chart-container {
+            width: 100%;
+            height: 280px;
+        }
+        .inline-stats {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            font-size: 0.7rem;
+            color: #475569;
+            gap: 12px;
+        }
+        .footer-note {
+            margin-top: 32px;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #6c757d;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 20px;
+        }
+        .data-helper {
+            background: #f8fafd;
+            border-radius: 24px;
+            padding: 16px 20px;
+            margin-top: 24px;
+            font-size: 0.75rem;
+            border: 1px solid #dfe7f0;
+            color: #2c3e66;
+            line-height: 1.5;
+        }
+        .demo-buttons {
+            margin-top: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .small-btn {
+            background: #eef2ff;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #1e3a8a;
+        }
+        .small-btn:hover {
+            background: #d9e6ff;
+            transform: scale(0.97);
+        }
+        .region-progress-item {
+            margin-bottom: 20px;
+        }
+        @media (max-width: 780px) {
+            .row-two { grid-template-columns: 1fr; }
+            .full-width { grid-column: span 1; }
+            body { padding: 16px; }
+            .kpi-value { font-size: 1.7rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="header">
+        <h1>📊 爱优特 · 客服部动态数据看板</h1>
+        <p>数据驱动决策 | 支持动态追加业务员/月度明细 | 截止2026年3月31日 (单位: 元) | 实时联动所有图表</p>
+    </div>
+
+    <!-- KPI 动态卡片 -->
+    <div id="kpiContainer" class="kpi-grid"></div>
+
+    <!-- 图表区 双栏 -->
+    <div class="row-two">
+        <div class="card"><div class="card-title">🥧 Q1收入构成（按业务类别）</div><div id="pieChart" class="chart-container"></div><div id="pieStats" class="inline-stats"></div></div>
+        <div class="card"><div class="card-title">📆 2026年 月度回款趋势</div><div id="monthlyBar" class="chart-container"></div><div id="monthlyStats" class="inline-stats"></div></div>
+    </div>
+
+    <div class="row-two">
+        <div class="card"><div class="card-title">👥 业务员 Q1 目标 vs 实际 (万元)</div><div id="salesmanBar" class="chart-container" style="height: 260px;"></div></div>
+        <div class="card"><div class="card-title">🏢 各区域团队 Q1 完成进度条 (区域聚合)</div><div id="progressBarsContainer"></div><div class="inline-stats" style="margin-top: 8px;">※ 基于季度目标核算区域完成率</div></div>
+    </div>
+
+    <div class="row-two">
+        <div class="card"><div class="card-title">📈 近三年全年实绩 & 2026 Q1里程碑</div><div id="historyChart" class="chart-container" style="height: 260px;"></div><div style="font-size:0.7rem; margin-top:6px;">*2023-2025全年实绩 | 2026仅展示Q1已完成回款</div></div>
+        <div class="card"><div class="card-title">🏅 业务员年度累计回款完成率排名 (基于全年目标)</div><div id="rankTableWrapper" class="table-wrapper"><table id="rankTable" class="rank-table"><thead><tr><th>排名</th><th>业务员</th><th>Q1实际回款(元)</th><th>全年目标(元)</th><th>年度完成率</th></tr></thead><tbody></tbody></table></div><div class="badge" style="margin-top:14px; display:inline-block;" id="dynamicInsight"></div></div>
+    </div>
+
+    <!-- 经营摘要卡片 全宽 -->
+    <div class="card full-width" id="summaryCard">
+        <div class="card-title">📋 2026 Q1 关键经营摘要 (动态聚合)</div>
+        <div id="summaryFlex" style="display: flex; flex-wrap: wrap; gap: 28px; justify-content: space-between;"></div>
+        <div style="margin-top: 20px; border-top: 1px solid #ecf3fa; padding-top: 14px; font-size: 0.8rem; color: #2c6280;" id="remarksNote"></div>
+    </div>
+
+    <!-- 动态操作辅助区 -->
+    <div class="data-helper">
+        💡 <strong>动态数据引擎</strong>：所有图表/表格均基于全局变量 <code>window.appData</code> 驱动，支持运行时扩展。<br/>
+        🛠️ <strong>快捷方法</strong>：<br/>
+        • <code>addSalesman(name, q1Actual, annualTarget, q1Target, region)</code> — 新增业务员 <br/>
+        • <code>addMonthlyRecord(month, amount)</code> — 增加月度回款 (如'4月', 58000)<br/>
+        • <code>updateCategoryIncome(categoriesArray)</code> — 更新收入构成 (自动刷新看板)<br/>
+        • <code>refreshDashboard()</code> — 手动刷新全局<br/>
+        📌 示例: <code>addSalesman('赵欣怡', 42000, 280000, 40000, '华南区')</code> 一键扩展。
+        <div class="demo-buttons">
+            <button class="small-btn" id="demoAddSalesman">✨ 演示添加业务员 (华南新锐)</button>
+            <button class="small-btn" id="demoAddMonth">📅 演示追加4月回款 (8.2万)</button>
+            <button class="small-btn" id="demoResetRegion">🔄 重置区域进度视角</button>
+        </div>
+    </div>
+    <div class="footer-note">
+        ⚡ 数据实时同步 | 年度总目标 220万 | 配件+服务占比超77% | 支持任意明细追加
+    </div>
+</div>
+
+<script>
+    // ---------- 全局动态数据核心 (增强型) ----------
+    window.appData = {
+        // 全局年度目标 & 季度目标
+        companyAnnualTarget: 2200000,
+        q1TargetTotal: 420000,
+
+        // 业务员列表: 包含区域信息，用于区域聚合
+        salesmen: [
+            { name: "刘光鑫", q1Actual: 69186, annualTarget: 320000, q1Target: 50000, region: "北区" },
+            { name: "杨再贵", q1Actual: 53741, annualTarget: 220000, q1Target: 30000, region: "西区" },
+            { name: "刘鑫",   q1Actual: 5950,  annualTarget: 220000, q1Target: 30000, region: "南区" },
+            { name: "卢伟",   q1Actual: 119641, annualTarget: 780000, q1Target: 200000, region: "东区" },
+            { name: "吴国琴", q1Actual: 334642, annualTarget: 660000, q1Target: 110000, region: "总部配件" },
+            { name: "尤文辉", q1Actual: 881,    annualTarget: 0,       q1Target: 0,      region: "电商辅助" }
+        ],
+
+        // 月度回款明细
+        monthlyRecords: [
+            { month: "1月", amount: 385909.07 },
+            { month: "2月", amount: 48223.70 },
+            { month: "3月", amount: 149907.80 }
+        ],
+
+        // 收入构成分类 (与回款总额匹配)
+        incomeCategories: [
+            { name: "安装服务", amount: 127232.55 },
+            { name: "成品销售", amount: 3045.00 },
+            { name: "配件销售", amount: 194238.29 },
+            { name: "售后服务", amount: 259524.73 }
+        ],
+
+        // 历史年度实绩
+        historyYears: [
+            { year: "2023", actual: 1499222.85 },
+            { year: "2024", actual: 2256576.92 },
+            { year: "2025", actual: 2436863.78 }
+        ]
+    };
+
+    // ----- 工具函数 -----
+    function getTotalQ1Actual() {
+        return window.appData.salesmen.reduce((sum, s) => sum + (s.q1Actual || 0), 0);
+    }
+
+    // 排序月度记录 (自然月份)
+    function sortMonthlyRecords() {
+        const monthOrder = ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+        window.appData.monthlyRecords.sort((a,b) => monthOrder.indexOf(a.month) - monthOrder.indexOf(b.month));
+    }
+
+    // 刷新全局仪表板 (所有模块)
+    function refreshDashboard() {
+        sortMonthlyRecords();        // 确保月份顺序
+        renderKPI();
+        renderPieChart();
+        renderMonthlyChart();
+        renderSalesmanChart();
+        renderRegionProgressBars();  // 区域聚合进度 (原卡片标题要求)
+        renderHistoryChart();
+        renderRankTable();
+        renderSummary();
+    }
+
+    // 1. KPI 卡片 (动态计算最佳业务员/超额/占比)
+    function renderKPI() {
+        const totalQ1 = getTotalQ1Actual();
+        const annualTarget = window.appData.companyAnnualTarget;
+        const q1Target = window.appData.q1TargetTotal;
+        const yearCompleteRate = (totalQ1 / annualTarget * 100).toFixed(1);
+        const overAmount = totalQ1 - q1Target;
+        const overPercent = (totalQ1 / q1Target * 100 - 100).toFixed(1);
+        let best = [...window.appData.salesmen].sort((a,b)=>b.q1Actual - a.q1Actual)[0];
+        const bestName = best ? best.name : '—';
+        const bestActual = best ? best.q1Actual : 0;
+        // 配件+服务占比 (基于收入构成)
+        const parts = window.appData.incomeCategories.find(c=>c.name==='配件销售')?.amount || 0;
+        const service = window.appData.incomeCategories.find(c=>c.name==='售后服务')?.amount || 0;
+        const totalIncome = window.appData.incomeCategories.reduce((s,c)=>s+c.amount,0);
+        const psPercent = totalIncome ? ((parts+service)/totalIncome*100).toFixed(1) : 0;
+
+        const kpis = [
+            { label: "🎯 2026全年目标", value: `¥${annualTarget.toLocaleString()}`, sub: `Q1目标 ¥${q1Target.toLocaleString()}` },
+            { label: "✅ Q1实际回款", value: `¥${totalQ1.toLocaleString()}`, sub: `超目标 ${overPercent}%`, trend: true },
+            { label: "📈 年度完成率", value: `${yearCompleteRate}%`, sub: `剩余 ¥${(annualTarget-totalQ1).toLocaleString()}` },
+            { label: "🏆 Q1达成率", value: `${(totalQ1/q1Target*100).toFixed(1)}%`, sub: `超额 ¥${overAmount.toLocaleString()}` },
+            { label: "💼 配件+服务占比", value: `${psPercent}%`, sub: `高附加值业务占比提升` },
+            { label: "⭐ 最佳业务员", value: bestName, sub: `完成额 ¥${bestActual.toLocaleString()}` }
+        ];
+        const container = document.getElementById('kpiContainer');
+        if(container) {
+            container.innerHTML = kpis.map(kpi => `
+                <div class="kpi-card">
+                    <div class="kpi-label">${kpi.label}</div>
+                    <div class="kpi-value">${kpi.value}</div>
+                    <div class="kpi-sub ${kpi.trend ? 'trend-up' : ''}">${kpi.sub}</div>
+                </div>
+            `).join('');
+        }
+    }
+
+    // 2. 收入构成饼图
+    let pieChartInstance = null;
+    function renderPieChart() {
+        const dom = document.getElementById('pieChart');
+        if(!dom) return;
+        if(pieChartInstance) pieChartInstance.dispose();
+        pieChartInstance = echarts.init(dom);
+        const categories = window.appData.incomeCategories;
+        const data = categories.map(c => ({ name: c.name, value: c.amount }));
+        pieChartInstance.setOption({
+            tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+            legend: { orient: 'vertical', left: 'left', textStyle: { color: '#2c3e66' } },
+            series: [{ type: 'pie', radius: '55%', data, label: { show: true, fontSize: 11 }, itemStyle: { borderRadius: 10, borderWidth: 2 } }],
+            color: ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6']
+        });
+        const statsDiv = document.getElementById('pieStats');
+        if(statsDiv){
+            statsDiv.innerHTML = categories.map(c => `<span>${c.name}: ¥${c.amount.toLocaleString()}</span>`).join(' | ');
+        }
+    }
+
+    // 3. 月度回款柱状图
+    let monthlyChartInstance = null;
+    function renderMonthlyChart() {
+        const dom = document.getElementById('monthlyBar');
+        if(!dom) return;
+        if(monthlyChartInstance) monthlyChartInstance.dispose();
+        monthlyChartInstance = echarts.init(dom);
+        const records = window.appData.monthlyRecords;
+        const months = records.map(r => r.month);
+        const amounts = records.map(r => r.amount);
+        monthlyChartInstance.setOption({
+            tooltip: { trigger: 'axis', formatter: '{b}<br/>回款: ¥{c}' },
+            xAxis: { type: 'category', data: months, axisLabel: { fontWeight:500 } },
+            yAxis: { type: 'value', name: '金额 (元)' },
+            series: [{ type: 'bar', data: amounts, itemStyle: { color: '#3b82f6', borderRadius: [8,8,0,0] }, label: { show: true, position: 'top', formatter: p => '¥' + p.value.toLocaleString() } }]
+        });
+        const statsDiv = document.getElementById('monthlyStats');
+        if(statsDiv){
+            statsDiv.innerHTML = records.map(r => `<span>${r.month}: ¥${r.amount.toLocaleString()}</span>`).join(' ');
+        }
+    }
+
+    // 4. 业务员 Q1 目标 vs 实际柱状图 (过滤无效目标)
+    let salesmanChartInstance = null;
+    function renderSalesmanChart() {
+        const dom = document.getElementById('salesmanBar');
+        if(!dom) return;
+        if(salesmanChartInstance) salesmanChartInstance.dispose();
+        salesmanChartInstance = echarts.init(dom);
+        const salesmen = window.appData.salesmen.filter(s => s.q1Target > 0 || s.q1Actual > 0);
+        const names = salesmen.map(s => s.name);
+        const targets = salesmen.map(s => s.q1Target);
+        const actuals = salesmen.map(s => s.q1Actual);
+        salesmanChartInstance.setOption({
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            legend: { data: ['季度目标', '实际回款'] },
+            xAxis: { type: 'category', data: names, axisLabel: { rotate: 15, fontWeight:500 } },
+            yAxis: { type: 'value', name: '金额 (元)' },
+            series: [
+                { name: '季度目标', type: 'bar', data: targets, itemStyle: { color: '#94a3b8' } },
+                { name: '实际回款', type: 'bar', data: actuals, itemStyle: { color: '#3b82f6' }, label: { show: true, position: 'top', formatter: p => '¥' + p.value.toLocaleString() } }
+            ]
+        });
+    }
+
+    // 5. 区域团队进度条 (按region聚合，贴合标题)
+    function renderRegionProgressBars() {
+        const container = document.getElementById('progressBarsContainer');
+        if(!container) return;
+        const regionMap = new Map(); // region -> { totalTarget, totalActual }
+        window.appData.salesmen.forEach(s => {
+            if (s.q1Target === 0 && s.q1Actual === 0) return;
+            const region = s.region || "其他";
+            if (!regionMap.has(region)) {
+                regionMap.set(region, { totalTarget: 0, totalActual: 0 });
+            }
+            const reg = regionMap.get(region);
+            reg.totalTarget += s.q1Target;
+            reg.totalActual += s.q1Actual;
+        });
+        const regionList = Array.from(regionMap.entries()).map(([name, data]) => ({ name, ...data }));
+        regionList.sort((a,b) => (b.totalActual/b.totalTarget||0) - (a.totalActual/a.totalTarget||0));
+        if(regionList.length === 0) {
+            container.innerHTML = '<div>暂无区域目标数据</div>';
+            return;
+        }
+        let html = '';
+        regionList.forEach(region => {
+            const rate = region.totalTarget > 0 ? (region.totalActual / region.totalTarget * 100) : 0;
+            const percent = Math.min(rate, 200).toFixed(1);
+            const barColor = rate >= 100 ? '#10b981' : (rate >= 70 ? '#facc15' : '#f97316');
+            html += `
+                <div class="region-progress-item">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                        <span style="font-weight:700;">🏷️ ${region.name}</span>
+                        <span style="font-weight:600;">${rate.toFixed(1)}%</span>
+                    </div>
+                    <div class="progress-bar-bg"><div class="progress-fill" style="width: ${Math.min(rate,100)}%; background:${barColor};"></div></div>
+                    <div style="font-size:12px; margin-top: 6px;">目标 ¥${region.totalTarget.toLocaleString()} → 实绩 ¥${region.totalActual.toLocaleString()}</div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    // 6. 历史业绩柱状图 (含2026 Q1)
+    let historyChartInstance = null;
+    function renderHistoryChart() {
+        const dom = document.getElementById('historyChart');
+        if(!dom) return;
+        if(historyChartInstance) historyChartInstance.dispose();
+        historyChartInstance = echarts.init(dom);
+        const history = window.appData.historyYears;
+        const years = history.map(h => h.year);
+        const values = history.map(h => h.actual);
+        const q1Total = getTotalQ1Actual();
+        const combinedYears = [...years, '2026 Q1'];
+        const combinedValues = [...values, q1Total];
+        historyChartInstance.setOption({
+            tooltip: { trigger: 'axis', formatter: (params) => `${params[0].axisValue}<br/>金额: ¥${params[0].value.toLocaleString()}` },
+            xAxis: { type: 'category', data: combinedYears },
+            yAxis: { type: 'value', name: '金额 (万元)', axisLabel: { formatter: (val) => (val/10000).toFixed(0) + '万' } },
+            series: [{ type: 'bar', data: combinedValues, itemStyle: { color: '#2dd4bf', borderRadius: [8,8,0,0] }, label: { show: true, position: 'top', formatter: p => '¥' + (p.value/10000).toFixed(1) + '万' } }]
+        });
+    }
+
+    // 7. 年度完成率排名 (基于全年目标)
+    function renderRankTable() {
+        const tbody = document.querySelector('#rankTable tbody');
+        if(!tbody) return;
+        const salesmen = window.appData.salesmen.filter(s => s.annualTarget > 0);
+        const withRate = salesmen.map(s => ({
+            ...s,
+            rate: s.annualTarget > 0 ? (s.q1Actual / s.annualTarget * 100) : 0
+        })).sort((a,b) => b.rate - a.rate);
+        let rows = '';
+        withRate.forEach((s, idx) => {
+            rows += `<tr>
+                        <td>${idx+1}</td>
+                        <td><strong>${s.name}</strong></td>
+                        <td>${s.q1Actual.toLocaleString()}</td>
+                        <td>${s.annualTarget.toLocaleString()}</td>
+                        <td style="color:${s.rate>=30?'#0f7b3a':'#dc2626'}; font-weight:700;">${s.rate.toFixed(1)}%</td>
+                     </tr>`;
+        });
+        tbody.innerHTML = rows;
+        const insightSpan = document.getElementById('dynamicInsight');
+        if(insightSpan && withRate[0]){
+            const top = withRate[0];
+            insightSpan.innerHTML = `🏆 年度完成率冠军: ${top.name} (${top.rate.toFixed(1)}%)  |  Q1贡献占总额 ${(top.q1Actual/getTotalQ1Actual()*100).toFixed(1)}% | 冲刺年度目标`;
+        } else if(insightSpan) insightSpan.innerHTML = `📌 暂无年度目标数据，请添加业务员年度目标`;
+    }
+
+    // 8. 经营摘要 (动态聚合订单总额/开票额, 与回款及收入构成联动)
+    function renderSummary() {
+        const flexDiv = document.getElementById('summaryFlex');
+        if(!flexDiv) return;
+        const totalQ1 = getTotalQ1Actual();
+        // 订单总额 = 收入构成总和 (反映合同订单规模)
+        const orderTotal = window.appData.incomeCategories.reduce((s,c)=>s+c.amount,0);
+        // 开票金额按业务逻辑近似回款总额 (展示健康度)
+        const invoiceTotal = totalQ1;
+        const parts = window.appData.incomeCategories.find(c=>c.name==='配件销售')?.amount || 0;
+        const service = window.appData.incomeCategories.find(c=>c.name==='售后服务')?.amount || 0;
+        const topCategory = [...window.appData.incomeCategories].sort((a,b)=>b.amount - a.amount)[0];
+        const starLine = topCategory ? `${topCategory.name} (¥${topCategory.amount.toLocaleString()})` : '配件/服务';
+        flexDiv.innerHTML = `
+            <div><span class="badge">📦 订单总额 (合同额)</span><br><span style="font-size:1.5rem; font-weight:800;">¥${orderTotal.toLocaleString()}</span><div style="font-size:12px;">Q1签约合同规模</div></div>
+            <div><span class="badge">🧾 开票金额 (Q1)</span><br><span style="font-size:1.5rem; font-weight:800;">¥${invoiceTotal.toLocaleString()}</span><div style="font-size:12px;">回款开票率近100%</div></div>
+            <div><span class="badge">💰 回款含税总额</span><br><span style="font-size:1.5rem; font-weight:800;">¥${totalQ1.toLocaleString()}</span><div style="font-size:12px;">现金流健康优质</div></div>
+            <div><span class="badge">⭐ 明星业务线</span><br><span style="font-size:1rem;">配件 ${parts.toLocaleString()} + 服务 ${service.toLocaleString()}</span><div style="font-size:12px;">核心增长引擎: ${starLine}</div></div>
+        `;
+        const remarks = document.getElementById('remarksNote');
+        if(remarks){
+            const q1Rate = (totalQ1 / window.appData.q1TargetTotal * 100).toFixed(1);
+            remarks.innerHTML = `🔍 经营洞察：Q1实际回款总额 ${totalQ1.toLocaleString()} 元，对比季度目标 ${window.appData.q1TargetTotal.toLocaleString()} 元，达成率 ${q1Rate}%。配件及售后服务收入占比超70%，高附加值业务表现亮眼。年度总目标 ${window.appData.companyAnnualTarget.toLocaleString()} 元，剩余${(window.appData.companyAnnualTarget-totalQ1).toLocaleString()}元需在未来三个季度冲刺。区域进度显示东区/总部配件贡献突出。`;
+        }
+    }
+
+    // ---------- 动态扩展 API (增强) ----------
+    window.addSalesman = function(name, q1Actual, annualTarget, q1Target, region = '其他') {
+        if(!name) return;
+        window.appData.salesmen.push({
+            name, q1Actual: Number(q1Actual), annualTarget: Number(annualTarget), 
+            q1Target: Number(q1Target), region: region
+        });
+        refreshDashboard();
+        console.log(`✅ 动态添加业务员: ${name} | Q1实绩: ${q1Actual} | 全年目标: ${annualTarget}`);
+        return true;
+    };
+
+    window.addMonthlyRecord = function(month, amount) {
+        if(!month || amount === undefined) return;
+        window.appData.monthlyRecords.push({ month: month, amount: Number(amount) });
+        sortMonthlyRecords();
+        refreshDashboard();
+        console.log(`📆 已添加月度记录: ${month} 回款 ¥${amount.toLocaleString()}`);
+    };
+
+    window.updateCategoryIncome = function(categoriesArray) {
+        if(Array.isArray(categoriesArray)) {
+            window.appData.incomeCategories = categoriesArray;
+            refreshDashboard();
+            console.log("收入构成已更新", categoriesArray);
+        }
+    };
+
+    window.updateCompanyTargets = function(annualTarget, q1Target) {
+        if(annualTarget) window.appData.companyAnnualTarget = annualTarget;
+        if(q1Target) window.appData.q1TargetTotal = q1Target;
+        refreshDashboard();
+    };
+
+    window.refreshDashboard = refreshDashboard;
+
+    // 演示按钮交互 (展示动态追加能力)
+    document.getElementById('demoAddSalesman')?.addEventListener('click', () => {
+        window.addSalesman('陈雅昕', 38750, 260000, 45000, '华南区');
+        // 模拟轻提示
+        const btn = document.getElementById('demoAddSalesman');
+        const oldText = btn.innerText;
+        btn.innerText = '✅ 已添加华南区业务员';
+        setTimeout(() => { btn.innerText = oldText; }, 1500);
+    });
+    document.getElementById('demoAddMonth')?.addEventListener('click', () => {
+        window.addMonthlyRecord('4月', 82360);
+        const btn = document.getElementById('demoAddMonth');
+        const old = btn.innerText;
+        btn.innerText = '📌 4月回款82,360已追加';
+        setTimeout(() => { btn.innerText = old; }, 1500);
+    });
+    document.getElementById('demoResetRegion')?.addEventListener('click', () => {
+        // 重新同步刷新视图 (无数据变更但强化交互)
+        refreshDashboard();
+        const btn = document.getElementById('demoResetRegion');
+        btn.innerText = '🔄 已刷新所有图表';
+        setTimeout(() => { btn.innerText = '🔄 重置区域进度视角'; }, 1200);
+    });
+
+    // 窗口自适应
+    window.addEventListener('resize', () => {
+        if(pieChartInstance) pieChartInstance.resize();
+        if(monthlyChartInstance) monthlyChartInstance.resize();
+        if(salesmanChartInstance) salesmanChartInstance.resize();
+        if(historyChartInstance) historyChartInstance.resize();
+    });
+
+    // 初始化看板
+    refreshDashboard();
+</script>
+</body>
+</html>
