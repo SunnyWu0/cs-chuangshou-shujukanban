@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>智能客服部创收数据看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #f0f2f6;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            padding: 20px;
+            color: #1e293b;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .app-container {
+            height: 100%;
+            max-width: 1920px;
+            margin: 0 auto;
+        }
+        .dashboard-panel {
+            height: 100%;
+            background: white;
+            border-radius: 24px;
+            padding: 20px 24px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+            border: 1px solid #eef2f8;
+            overflow-y: auto;
+            position: relative;
+        }
+        .dashboard-panel::-webkit-scrollbar {
+            width: 5px;
+        }
+        .dashboard-panel::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .dashboard-panel::-webkit-scrollbar-thumb {
+            background: #c1c7cd;
+            border-radius: 10px;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .dashboard-header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .dashboard-header .toolbar {
+            display: flex;
+            gap: 8px;
+        }
+
+        .slicer-panel {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid #eef2f8;
+        }
+        .slicer-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: white;
+            padding: 4px 12px;
+            border-radius: 40px;
+            border: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+        }
+        .slicer-item label {
+            font-weight: 600;
+            font-size: 0.8rem;
+            color: #334155;
+            margin-right: 4px;
+        }
+        .slicer-item .chk-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 10px;
+        }
+        .slicer-item .chk-group label {
+            font-weight: 400;
+            font-size: 0.75rem;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            cursor: pointer;
+        }
+        .slicer-item .chk-group input[type="checkbox"] {
+            margin: 0;
+            cursor: pointer;
+            accent-color: #3b82f6;
+        }
+        select {
+            padding: 4px 10px;
+            border-radius: 30px;
+            border: 1px solid #cbd5e1;
+            background: white;
+            font-size: 0.8rem;
+            cursor: pointer;
+            outline: none;
+        }
+        .reset-btn {
+            background: #eef2ff;
+            border: none;
+            padding: 4px 16px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            color: #1e40af;
+            transition: 0.2s;
+        }
+        .reset-btn:hover {
+            background: #e0e7ff;
+        }
+        .active-filter-badge {
+            font-size: 0.7rem;
+            background: #e2e8f0;
+            border-radius: 20px;
+            padding: 2px 12px;
+            color: #2d3a5e;
+            white-space: nowrap;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .kpi-card {
+            background: white;
+            border-radius: 16px;
+            padding: 14px 14px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+            border: 1px solid #e9eef3;
+        }
+        .kpi-label {
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #5b6e8c;
+            margin-bottom: 4px;
+        }
+        .kpi-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.2;
+        }
+        .kpi-sub {
+            font-size: 0.65rem;
+            color: #3b82f6;
+            margin-top: 4px;
+            line-height: 1.6;
+        }
+        .kpi-sub .quarter-rate {
+            display: inline-block;
+            margin-right: 8px;
+            font-weight: 500;
+        }
+
+        .row-two {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .row-full {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 14px 16px;
+            border: 1px solid #eef2f8;
+        }
+        .card-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 12px;
+        }
+        .chart-container {
+            width: 100%;
+            height: 220px;
+        }
+        .inline-stats {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-top: 8px;
+            font-size: 0.65rem;
+            color: #475569;
+            background: #f9fbfe;
+            padding: 6px 12px;
+            border-radius: 16px;
+        }
+        .progress-bar-bg {
+            background: #e2e8f0;
+            border-radius: 20px;
+            height: 6px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: #3b82f6;
+            height: 6px;
+            border-radius: 20px;
+            width: 0%;
+        }
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            font-size: 0.85rem;
+        }
+        .analysis-item {
+            background: #f8fafc;
+            padding: 12px 16px;
+            border-radius: 12px;
+        }
+        .analysis-item h4 {
+            margin-bottom: 6px;
+            color: #1e293b;
+        }
+        .analysis-item p {
+            margin-bottom: 2px;
+            line-height: 1.5;
+            color: #334155;
+        }
+        .no-data-tip {
+            text-align: center;
+            padding: 20px;
+            color: #94a3b8;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+            padding: 8px 18px;
+            border-radius: 30px;
+            border: none;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        @media (max-width:1200px) {
+            .app-container {
+                height: auto;
+            }
+            .dashboard-panel {
+                height: auto;
+            }
+            .row-two {
+                grid-template-columns: 1fr;
+            }
+            .analysis-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        @media (max-width:768px) {
+            body {
+                padding: 10px;
+            }
+            .dashboard-panel {
+                padding: 12px 14px;
+            }
+            .slicer-panel {
+                padding: 10px 14px;
+                gap: 8px;
+            }
+            .slicer-item {
+                padding: 2px 10px;
+                width: 100%;
+            }
+            .kpi-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .kpi-value {
+                font-size: 1.1rem;
+            }
+            .dashboard-header h1 {
+                font-size: 1.1rem;
+            }
+            .chart-container {
+                height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+
+        <!-- ========== 仅保留右侧看板 ========== -->
+        <div class="dashboard-panel" id="dashboardPanel">
+
+            <div class="dashboard-header">
+                <h1>📊 客服部创收业务数据看板</h1>
+                <div class="toolbar">
+                    <button class="btn-success" id="exportPdfBtn">📄 导出 PDF</button>
+                </div>
+            </div>
+
+            <!-- 筛选器（多选版本） -->
+            <div class="slicer-panel" id="slicerPanel">
+                <!-- 业务员（保持单选） -->
+                <div class="slicer-item">
+                    <label>👤 业务员：</label>
+                    <select id="salesmanSlicer">
+                        <option value="__ALL__">全部业务员（汇总）</option>
+                    </select>
+                </div>
+
+                <!-- 季度（多选） -->
+                <div class="slicer-item">
+                    <label>📅 季度：</label>
+                    <div class="chk-group" data-group="quarter">
+                        <label><input type="checkbox" value="__ALL__" checked> 全部</label>
+                        <label><input type="checkbox" value="Q1"> Q1</label>
+                        <label><input type="checkbox" value="Q2"> Q2</label>
+                        <label><input type="checkbox" value="Q3"> Q3</label>
+                    </div>
+                </div>
+
+                <!-- 月份（多选） -->
+                <div class="slicer-item">
+                    <label>📆 月份：</label>
+                    <div class="chk-group" data-group="month">
+                        <label><input type="checkbox" value="__ALL__" checked> 全部</label>
+                        <label><input type="checkbox" value="1月"> 1月</label>
+                        <label><input type="checkbox" value="2月"> 2月</label>
+                        <label><input type="checkbox" value="3月"> 3月</label>
+                        <label><input type="checkbox" value="4月"> 4月</label>
+                        <label><input type="checkbox" value="5月"> 5月</label>
+                        <label><input type="checkbox" value="6月"> 6月</label>
+                        <label><input type="checkbox" value="7月"> 7月</label>
+                    </div>
+                </div>
+
+                <!-- 业务类别（多选） -->
+                <div class="slicer-item">
+                    <label>📂 业务类别：</label>
+                    <div class="chk-group" data-group="category">
+                        <label><input type="checkbox" value="__ALL__" checked> 全部</label>
+                        <label><input type="checkbox" value="配件销售"> 配件销售</label>
+                        <label><input type="checkbox" value="安装服务"> 安装服务</label>
+                        <label><input type="checkbox" value="售后服务"> 售后服务</label>
+                        <label><input type="checkbox" value="成品销售"> 成品销售</label>
+                    </div>
+                </div>
+
+                <button id="resetSlicerBtn" class="reset-btn">重置筛选</button>
+                <div id="activeFilterHint" class="active-filter-badge">当前：全部业务员 · 全部季度 · 全部月份 · 全部类别</div>
+            </div>
+
+            <!-- 看板内容 -->
+            <div id="dashboardContent">
+
+                <!-- KPI -->
+                <div id="kpiContainer" class="kpi-grid"></div>
+
+                <!-- 第一行 -->
+                <div class="row-two">
+                    <div class="card">
+                        <div class="card-title">🥧 收入构成（按业务类别）</div>
+                        <div id="pieChart" class="chart-container"></div>
+                        <div id="pieStats" class="inline-stats"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">📊 月度签单 · 开票 · 回款趋势</div>
+                        <div id="combinedChart" class="chart-container" style="height:220px;"></div>
+                        <div id="combinedStats" class="inline-stats"></div>
+                    </div>
+                </div>
+
+                <!-- 第二行 -->
+                <div class="row-two">
+                    <div class="card">
+                        <div class="card-title">🎯 目标 vs 实际回款（按类别过滤）</div>
+                        <div id="salesmanBar" class="chart-container" style="height:200px;"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">📊 团队完成进度条</div>
+                        <div id="progressBarsContainer"></div>
+                    </div>
+                </div>
+
+                <!-- 第三行 -->
+                <div class="row-full">
+                    <div class="card">
+                        <div class="card-title">📈 年度累计趋势 & 历史参考</div>
+                        <div id="historyChart" class="chart-container" style="height:200px;"></div>
+                        <div style="font-size:0.65rem; margin-top:4px; text-align:center;" id="historyNote"></div>
+                    </div>
+                </div>
+
+                <!-- 第四行 -->
+                <div class="row-full">
+                    <div class="card">
+                        <div class="card-title">📋 数据分析及总结</div>
+                        <div id="analysisContent"></div>
+                    </div>
+                </div>
+
+            </div><!-- /dashboardContent -->
+        </div><!-- /dashboard-panel -->
+    </div><!-- /app-container -->
+
+
+    <script>
+        (function() {
+
+            // ===================== 默认硬编码数据 =====================
+            const defaultSalesmen = [{
+                name: "刘光鑫",
+                region: "北区",
+                q1Target: 50000,
+                q2Target: 70000,
+                q3Target: 80000,
+                annualTarget: 320000,
+                months: {
+                    "1月": { collection: 31916, categories: { "配件销售": 31916, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "2月": { collection: 14500, categories: { "配件销售": 450, "安装服务": 0, "售后服务": 14050,
+                            "成品销售": 0 } },
+                    "3月": { collection: 22770, categories: { "配件销售": 22470, "安装服务": 0, "售后服务": 300,
+                            "成品销售": 0 } },
+                    "4月": { collection: 4490, categories: { "配件销售": 1440, "安装服务": 0, "售后服务": 1300,
+                            "成品销售": 1750 } },
+                    "5月": { collection: 1280, categories: { "配件销售": 160, "安装服务": 0, "售后服务": 1120,
+                            "成品销售": 0 } },
+                    "6月": { collection: 2409.6, categories: { "配件销售": 2209.6, "安装服务": 0, "售后服务": 200,
+                            "成品销售": 0 } },
+                    "7月": { collection: 45507.42, categories: { "配件销售": 32622.4, "安装服务": 0, "售后服务": 3600.02,
+                            "成品销售": 8985 } }
+                }
+            }, {
+                name: "杨再贵",
+                region: "西区",
+                q1Target: 30000,
+                q2Target: 50000,
+                q3Target: 70000,
+                annualTarget: 220000,
+                months: {
+                    "1月": { collection: 45753.74, categories: { "配件销售": 1770.24, "安装服务": 4490, "售后服务": 19000.95,
+                            "成品销售": 20492.55 } },
+                    "2月": { collection: 3693, categories: { "配件销售": 3693, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "3月": { collection: 4294.4, categories: { "配件销售": 4294.4, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "4月": { collection: 3565, categories: { "配件销售": 3565, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "5月": { collection: 26328.9, categories: { "配件销售": 17358.9, "安装服务": 0, "售后服务": 8970,
+                            "成品销售": 0 } },
+                    "6月": { collection: 13806, categories: { "配件销售": 0, "安装服务": 0, "售后服务": 13806,
+                            "成品销售": 0 } },
+                    "7月": { collection: 207982.24, categories: { "配件销售": 4931, "安装服务": 203051.24, "售后服务": 0,
+                            "成品销售": 0 } }
+                }
+            }, {
+                name: "刘鑫",
+                region: "南区",
+                q1Target: 30000,
+                q2Target: 45000,
+                q3Target: 65000,
+                annualTarget: 220000,
+                months: {
+                    "1月": { collection: 3498, categories: { "配件销售": 3498, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "2月": { collection: 132, categories: { "配件销售": 132, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "3月": { collection: 2320, categories: { "配件销售": 2320, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "4月": { collection: 102, categories: { "配件销售": 102, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "5月": { collection: 0, categories: { "配件销售": 0, "安装服务": 0, "售后服务": 0, "成品销售": 0 } },
+                    "6月": { collection: 0, categories: { "配件销售": 0, "安装服务": 0, "售后服务": 0, "成品销售": 0 } },
+                    "7月": { collection: 37644.285, categories: { "配件销售": 5434, "安装服务": 7750.785, "售后服务": 0,
+                            "成品销售": 24459.5 } }
+                }
+            }, {
+                name: "卢伟",
+                region: "东区",
+                q1Target: 200000,
+                q2Target: 150000,
+                q3Target: 235000,
+                annualTarget: 780000,
+                months: {
+                    "1月": { collection: 2949, categories: { "配件销售": 2449, "安装服务": 0, "售后服务": 500,
+                            "成品销售": 0 } },
+                    "2月": { collection: 7702, categories: { "配件销售": 7052, "安装服务": 500, "售后服务": 150,
+                            "成品销售": 0 } },
+                    "3月": { collection: 108990, categories: { "配件销售": 7240, "安装服务": 101750, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "4月": { collection: 38978, categories: { "配件销售": 36278, "安装服务": 1100, "售后服务": 1600,
+                            "成品销售": 0 } },
+                    "5月": { collection: 2937, categories: { "配件销售": 2137, "安装服务": 0, "售后服务": 800,
+                            "成品销售": 0 } },
+                    "6月": { collection: 237784.92, categories: { "配件销售": 3663, "安装服务": 0, "售后服务": 226196.92,
+                            "成品销售": 7925 } },
+                    "7月": { collection: 85664.7296, categories: { "配件销售": 8782, "安装服务": 800, "售后服务": 76082.7296,
+                            "成品销售": 0 } }
+                }
+            }, {
+                name: "吴国琴",
+                region: "总部配件",
+                q1Target: 110000,
+                q2Target: 210000,
+                q3Target: 160000,
+                annualTarget: 660000,
+                months: {
+                    "1月": { collection: 301732.33, categories: { "配件销售": 95024, "安装服务": 0, "售后服务": 205208.33,
+                            "成品销售": 1500 } },
+                    "2月": { collection: 21846.45, categories: { "配件销售": 1531, "安装服务": 0, "售后服务": 20315.45,
+                            "成品销售": 0 } },
+                    "3月": { collection: 11063, categories: { "配件销售": 9518, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 1545 } },
+                    "4月": { collection: 21128, categories: { "配件销售": 18650, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 2478 } },
+                    "5月": { collection: 5854, categories: { "配件销售": 5854, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "6月": { collection: 113177.76, categories: { "配件销售": 1274, "安装服务": 0, "售后服务": 107903.76,
+                            "成品销售": 4000 } },
+                    "7月": { collection: 209359.5104, categories: { "配件销售": 23088, "安装服务": 0, "售后服务": 186271.5104,
+                            "成品销售": 0 } }
+                }
+            }, {
+                name: "尤文辉",
+                region: "电商辅助",
+                q1Target: 0,
+                q2Target: 0,
+                q3Target: 0,
+                annualTarget: 0,
+                months: {
+                    "1月": { collection: 60, categories: { "配件销售": 60, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "2月": { collection: 350.25, categories: { "配件销售": 350.25, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "3月": { collection: 470.4, categories: { "配件销售": 470.4, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "4月": { collection: 60, categories: { "配件销售": 60, "安装服务": 0, "售后服务": 0, "成品销售": 0 } },
+                    "5月": { collection: 2610.64, categories: { "配件销售": 2610.64, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "6月": { collection: 1382.5, categories: { "配件销售": 1382.5, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } },
+                    "7月": { collection: 1480.3, categories: { "配件销售": 1480.3, "安装服务": 0, "售后服务": 0,
+                            "成品销售": 0 } }
+                }
+            }];
+
+            const defaultOrderQuarter = { "Q1": 619240.59, "Q2": 874046.5696, "Q3": 353504.28 };
+            const defaultInvoiceQuarter = { "Q1": 442787.09, "Q2": 779302.84, "Q3": 214837.38 };
+            const defaultCompanyAnnualTarget = 2200000;
+            const defaultQ1TargetTotal = 420000;
+            const defaultQ2TargetTotal = 525000;
+            const defaultQ3TargetTotal = 610000;
+            const defaultQ4TargetTotal = 645000;
+
+            // ===================== 当前数据状态 =====================
+            let currentSalesmen = JSON.parse(JSON.stringify(defaultSalesmen));
+            let currentOrderQuarter = { ...defaultOrderQuarter };
+            let currentInvoiceQuarter = { ...defaultInvoiceQuarter };
+            let currentCompanyAnnualTarget = defaultCompanyAnnualTarget;
+            let currentQ1TargetTotal = defaultQ1TargetTotal;
+            let currentQ2TargetTotal = defaultQ2TargetTotal;
+            let currentQ3TargetTotal = defaultQ3TargetTotal;
+            let currentQ4TargetTotal = defaultQ4TargetTotal;
+
+            let currentSalesmanFilter = "__ALL__";
+            let currentQuarterFilters = ['__ALL__'];
+            let currentMonthFilters = ['__ALL__'];
+            let currentCategoryFilters = ['__ALL__'];
+
+            let pieChartInstance, combinedChartInstance, salesmanChartInstance, historyChartInstance;
+
+            // ===================== 辅助常量 =====================
+            const monthToQuarter = { "1月": "Q1", "2月": "Q1", "3月": "Q1", "4月": "Q2", "5月": "Q2", "6月": "Q2",
+                "7月": "Q3" };
+            const quarterMonths = { "Q1": ["1月", "2月", "3月"], "Q2": ["4月", "5月", "6月"], "Q3": ["7月"] };
+            const allMonths = ["1月", "2月", "3月", "4月", "5月", "6月", "7月"];
+            const allCategories = ["配件销售", "安装服务", "售后服务", "成品销售"];
+
+            // ===================== Excel 解析函数（保留但不再用于UI上传） =====================
+            function parseExcelData(workbook) {
+                // 仅占位
+                return {
+                    salesmen: [],
+                    orderQuarter: { Q1: 0, Q2: 0, Q3: 0 },
+                    invoiceQuarter: { Q1: 0, Q2: 0, Q3: 0 },
+                    companyAnnualTarget: 0,
+                    q1TargetTotal: 0,
+                    q2TargetTotal: 0,
+                    q3TargetTotal: 0
+                };
+            }
+
+            // ===================== 获取全局季度回款（不受筛选影响） =====================
+            function getGlobalQuarterTotal(quarter) {
+                let total = 0;
+                const months = quarterMonths[quarter] || [];
+                currentSalesmen.forEach(s => {
+                    months.forEach(m => {
+                        if (s.months[m]) {
+                            total += s.months[m].collection;
+                        }
+                    });
+                });
+                return total;
+            }
+
+            // ===================== 视图数据与渲染 =====================
+            function getActualAndTargetForSalesman(salesman, view) {
+                let actual = 0,
+                    target = 0;
+                const isMonth = view.isMonthAgg;
+                const isQuarter = view.isQuarterAgg;
+                const selectedMonth = view.selectedMonth;
+                const selectedQuarter = view.selectedQuarter;
+                const catFilters = view.categoryFilters;
+
+                const isCategoryAll = catFilters.includes('__ALL__') || catFilters.length === 0;
+
+                if (isMonth) {
+                    const monthData = salesman.months[selectedMonth];
+                    if (monthData) {
+                        if (isCategoryAll) {
+                            actual = monthData.collection;
+                        } else {
+                            actual = 0;
+                            catFilters.forEach(cat => { actual += monthData.categories[cat] || 0; });
+                        }
+                    }
+                    const q = monthToQuarter[selectedMonth] || "Q1";
+                    const qTarget = q === "Q1" ? salesman.q1Target : (q === "Q2" ? salesman.q2Target : salesman
+                    .q3Target);
+                    const monthCount = quarterMonths[q].length;
+                    target = qTarget / monthCount;
+                } else if (isQuarter) {
+                    let quarterActual = 0;
+                    const qMonths = quarterMonths[selectedQuarter] || [];
+                    qMonths.forEach(m => {
+                        const md = salesman.months[m];
+                        if (md) {
+                            if (isCategoryAll) {
+                                quarterActual += md.collection;
+                            } else {
+                                catFilters.forEach(cat => { quarterActual += md.categories[cat] || 0; });
+                            }
+                        }
+                    });
+                    actual = quarterActual;
+                    if (selectedQuarter === "Q1") target = salesman.q1Target;
+                    else if (selectedQuarter === "Q2") target = salesman.q2Target;
+                    else if (selectedQuarter === "Q3") target = salesman.q3Target;
+                } else {
+                    let yearActual = 0;
+                    allMonths.forEach(m => {
+                        const md = salesman.months[m];
+                        if (md) {
+                            if (isCategoryAll) {
+                                yearActual += md.collection;
+                            } else {
+                                catFilters.forEach(cat => { yearActual += md.categories[cat] || 0; });
+                            }
+                        }
+                    });
+                    actual = yearActual;
+                    target = salesman.annualTarget;
+                }
+                return { actual, target };
+            }
+
+            function getCurrentViewData() {
+                let filteredSalesmen = currentSalesmanFilter === "__ALL__" ? currentSalesmen : currentSalesmen.filter(s =>
+                    s.name === currentSalesmanFilter);
+                if (filteredSalesmen.length === 0) return null;
+
+                let monthsFromQuarter = [];
+                const qFilters = currentQuarterFilters.filter(v => v !== '__ALL__');
+                if (qFilters.length > 0) {
+                    qFilters.forEach(q => {
+                        if (quarterMonths[q]) monthsFromQuarter.push(...quarterMonths[q]);
+                    });
+                } else {
+                    monthsFromQuarter = allMonths.slice();
+                }
+                monthsFromQuarter = [...new Set(monthsFromQuarter)];
+
+                let monthsFromMonth = [];
+                const mFilters = currentMonthFilters.filter(v => v !== '__ALL__');
+                if (mFilters.length > 0) {
+                    monthsFromMonth = mFilters;
+                } else {
+                    monthsFromMonth = allMonths.slice();
+                }
+
+                let targetMonths = monthsFromQuarter.filter(m => monthsFromMonth.includes(m));
+                if (targetMonths.length === 0) return null;
+
+                const catFilters = currentCategoryFilters.filter(v => v !== '__ALL__');
+                const isCategoryAll = catFilters.length === 0;
+
+                let totalCollection = 0,
+                    totalOrder = 0,
+                    totalInvoice = 0;
+                let totalCategories = { "安装服务": 0, "成品销售": 0, "配件销售": 0, "售后服务": 0 };
+                let monthlyMap = new Map();
+
+                filteredSalesmen.forEach(salesman => {
+                    targetMonths.forEach(month => {
+                        const monthData = salesman.months[month];
+                        if (monthData) {
+                            let monthCollection = 0;
+                            if (isCategoryAll) {
+                                monthCollection = monthData.collection;
+                                for (let cat in monthData.categories) {
+                                    totalCategories[cat] = (totalCategories[cat] || 0) + (monthData
+                                        .categories[cat] || 0);
+                                }
+                            } else {
+                                catFilters.forEach(cat => {
+                                    const amt = monthData.categories[cat] || 0;
+                                    monthCollection += amt;
+                                    totalCategories[cat] = (totalCategories[cat] || 0) + amt;
+                                });
+                            }
+
+                            const totalMonthCollection = monthData.collection || 0;
+                            const proportion = totalMonthCollection > 0 ? monthCollection / totalMonthCollection : 0;
+                            const monthOrder = (monthData.order || 0) * proportion;
+                            const monthInvoice = (monthData.invoice || 0) * proportion;
+
+                            totalCollection += monthCollection;
+                            totalOrder += monthOrder;
+                            totalInvoice += monthInvoice;
+
+                            if (!monthlyMap.has(month)) monthlyMap.set(month, { collection: 0, order: 0,
+                                invoice: 0 });
+                            let agg = monthlyMap.get(month);
+                            agg.collection += monthCollection;
+                            agg.order += monthOrder;
+                            agg.invoice += monthInvoice;
+                        }
+                    });
+                });
+
+                let incomeCategories = [];
+                if (isCategoryAll) {
+                    incomeCategories = Object.entries(totalCategories)
+                        .filter(([_, amt]) => amt > 0)
+                        .map(([name, amount]) => ({ name, amount }));
+                } else {
+                    catFilters.forEach(cat => {
+                        const amt = totalCategories[cat] || 0;
+                        if (amt > 0) incomeCategories.push({ name: cat, amount: amt });
+                    });
+                }
+                if (incomeCategories.length === 0) incomeCategories = [{ name: '无数据', amount: 0 }];
+
+                const monthlyRecords = Array.from(monthlyMap.entries())
+                    .map(([month, data]) => ({ month, collection: data.collection, order: data.order,
+                        invoice: data.invoice }))
+                    .sort((a, b) => allMonths.indexOf(a.month) - allMonths.indexOf(b.month));
+
+                let targetValue = 0,
+                    annualTargetForView = 0;
+                const isSingleSalesman = currentSalesmanFilter !== "__ALL__";
+                const salesman = isSingleSalesman ? currentSalesmen.find(s => s.name === currentSalesmanFilter) : null;
+
+                if (isSingleSalesman && salesman) {
+                    annualTargetForView = salesman.annualTarget;
+                    if (targetMonths.length === 1) {
+                        const m = targetMonths[0];
+                        const q = monthToQuarter[m] || "Q1";
+                        const qTarget = q === "Q1" ? salesman.q1Target : (q === "Q2" ? salesman.q2Target : salesman
+                            .q3Target);
+                        const monthCount = quarterMonths[q].length;
+                        targetValue = qTarget / monthCount;
+                    } else {
+                        targetValue = salesman.annualTarget;
+                    }
+                } else {
+                    annualTargetForView = currentCompanyAnnualTarget;
+                    if (targetMonths.length === 1) {
+                        const m = targetMonths[0];
+                        const q = monthToQuarter[m] || "Q1";
+                        const qTarget = q === "Q1" ? currentQ1TargetTotal : (q === "Q2" ? currentQ2TargetTotal :
+                            currentQ3TargetTotal);
+                        const monthCount = quarterMonths[q].length;
+                        targetValue = qTarget / monthCount;
+                    } else {
+                        targetValue = currentCompanyAnnualTarget;
+                    }
+                }
+
+                const isMonthAgg = targetMonths.length === 1;
+                const isQuarterAgg = !isMonthAgg && (() => {
+                    if (targetMonths.length === 0) return false;
+                    const qSet = new Set(targetMonths.map(m => monthToQuarter[m]));
+                    return qSet.size === 1;
+                })();
+
+                let activeQuarter = currentQuarterFilters.includes('__ALL__') ? null : currentQuarterFilters.join('+');
+                if (!activeQuarter && targetMonths.length > 0) {
+                    const qSet = new Set(targetMonths.map(m => monthToQuarter[m]));
+                    if (qSet.size === 1) activeQuarter = qSet.values().next().value;
+                }
+
+                return {
+                    type: isSingleSalesman ? "personal" : "summary",
+                    monthlyRecords,
+                    incomeCategories,
+                    collection: totalCollection,
+                    order: totalOrder,
+                    invoice: totalInvoice,
+                    targetAmount: targetValue,
+                    annualTarget: annualTargetForView,
+                    salesmenList: filteredSalesmen,
+                    currentSalesman: salesman,
+                    selectedQuarter: activeQuarter,
+                    selectedMonth: targetMonths.length === 1 ? targetMonths[0] : null,
+                    isMonthAgg: isMonthAgg,
+                    isQuarterAgg: isQuarterAgg,
+                    targetMonths: targetMonths,
+                    categoryFilters: catFilters,
+                    categoryFilter: isCategoryAll ? "__ALL__" : catFilters.join('+')
+                };
+            }
+
+            function getTopPerformer(view) {
+                if (!view || view.salesmenList.length === 0) return null;
+                const listWithActual = view.salesmenList.map(s => {
+                    const { actual, target } = getActualAndTargetForSalesman(s, view);
+                    const rate = target > 0 ? (actual / target * 100) : 0;
+                    return { ...s, actual, rate };
+                }).filter(s => s.actual > 0);
+                if (listWithActual.length === 0) return null;
+                listWithActual.sort((a, b) => b.actual - a.actual);
+                return listWithActual[0];
+            }
+
+            function disposeCharts() {
+                if (pieChartInstance) { pieChartInstance.dispose();
+                    pieChartInstance = null; }
+                if (combinedChartInstance) { combinedChartInstance.dispose();
+                    combinedChartInstance = null; }
+                if (salesmanChartInstance) { salesmanChartInstance.dispose();
+                    salesmanChartInstance = null; }
+                if (historyChartInstance) { historyChartInstance.dispose();
+                    historyChartInstance = null; }
+            }
+
+            // ===================== 渲染函数 =====================
+            function renderKPI(view) {
+                const annualTarget = view.annualTarget;
+                const annualRate = annualTarget > 0 ? (view.collection / annualTarget * 100).toFixed(1) : "0";
+
+                // 全局季度回款（不受筛选影响）
+                const q1Total = getGlobalQuarterTotal('Q1');
+                const q2Total = getGlobalQuarterTotal('Q2');
+                const q3Total = getGlobalQuarterTotal('Q3');
+                const q4Total = 0; // Q4暂无数据
+
+                const q1Rate = currentQ1TargetTotal > 0 ? (q1Total / currentQ1TargetTotal * 100).toFixed(1) : "0";
+                const q2Rate = currentQ2TargetTotal > 0 ? (q2Total / currentQ2TargetTotal * 100).toFixed(1) : "0";
+                const q3Rate = currentQ3TargetTotal > 0 ? (q3Total / currentQ3TargetTotal * 100).toFixed(1) : "0";
+                const q4Rate = currentQ4TargetTotal > 0 ? (q4Total / currentQ4TargetTotal * 100).toFixed(1) : "0";
+
+                const kpis = [{
+                    label: `${view.type==="personal"?"个人":"团队"}年度目标`,
+                    value: `¥${view.annualTarget.toLocaleString()}`,
+                    sub: `${view.selectedMonth || view.selectedQuarter || "全部"} 目标 ¥${view.targetAmount.toLocaleString()}`
+                }, {
+                    label: "回款金额",
+                    value: `¥${view.collection.toLocaleString()}`,
+                    sub: `
+                            <div>年度累计回款完成率: <span style="font-size:1.2em;font-weight:bold;">${annualRate}%</span></div>
+                            <div style="margin-top:4px;">
+                                <span class="quarter-rate">Q1: ${q1Rate}%</span>
+                                <span class="quarter-rate">Q2: ${q2Rate}%</span>
+                                <span class="quarter-rate">Q3: ${q3Rate}%</span>
+                                <span class="quarter-rate">Q4: ${q4Rate}%</span>
+                            </div>
+                        `
+                }, {
+                    label: "签单总额",
+                    value: `¥${view.order.toLocaleString()}`,
+                    sub: `签单完成率 ${annualTarget > 0 ? (view.order/annualTarget*100).toFixed(1) : '0'}%`
+                }, {
+                    label: "开票总额",
+                    value: `¥${view.invoice.toLocaleString()}`,
+                    sub: `开票完成率 ${annualTarget > 0 ? (view.invoice/annualTarget*100).toFixed(1) : '0'}%`
+                }];
+
+                let cardsHtml = kpis.map(kpi => `
+                            <div class="kpi-card">
+                                <div class="kpi-label">${kpi.label}</div>
+                                <div class="kpi-value">${kpi.value}</div>
+                                <div class="kpi-sub">${kpi.sub}</div>
+                            </div>
+                        `).join('');
+
+                document.getElementById('kpiContainer').innerHTML = cardsHtml;
+            }
+
+            function renderPieChart(view) {
+                const dom = document.getElementById('pieChart');
+                if (!dom) return;
+                if (pieChartInstance) pieChartInstance.dispose();
+                pieChartInstance = echarts.init(dom);
+                let data = view.incomeCategories.map(c => ({ name: c.name, value: c.amount }));
+                if (data.length === 0) data = [{ name: '无数据', value: 0 }];
+                pieChartInstance.setOption({
+                    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+                    legend: { orient: 'vertical', left: 'left', textStyle: { color: '#334155' } },
+                    series: [{
+                        type: 'pie',
+                        radius: '55%',
+                        data: data,
+                        label: {
+                            show: true,
+                            fontSize: 11,
+                            formatter: '{b}\n{d}%'
+                        },
+                        itemStyle: { borderRadius: 8, borderWidth: 2 }
+                    }],
+                    color: ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6']
+                });
+                const statsDiv = document.getElementById('pieStats');
+                if (statsDiv) statsDiv.innerHTML = view.incomeCategories.map(c =>
+                    `<span>${c.name}: ¥${c.amount.toLocaleString()}</span>`).join(' | ');
+            }
+
+            function renderCombinedChart(view) {
+                const dom = document.getElementById('combinedChart');
+                if (!dom) return;
+                if (combinedChartInstance) combinedChartInstance.dispose();
+                combinedChartInstance = echarts.init(dom);
+
+                const months = view.monthlyRecords.map(r => r.month);
+                const orders = view.monthlyRecords.map(r => r.order);
+                const invoices = view.monthlyRecords.map(r => r.invoice);
+                const collections = view.monthlyRecords.map(r => r.collection);
+
+                const ordersWan = orders.map(v => v / 10000);
+                const invoicesWan = invoices.map(v => v / 10000);
+                const collectionsWan = collections.map(v => v / 10000);
+
+                combinedChartInstance.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        formatter: function(params) {
+                            let res = `<b>${params[0].axisValue}</b><br/>`;
+                            params.forEach(p => {
+                                res += `${p.marker} ${p.seriesName}: ${p.value.toFixed(2)} 万元<br/>`;
+                            });
+                            return res;
+                        }
+                    },
+                    legend: { data: ['签单', '开票', '回款'], left: 'center' },
+                    xAxis: { type: 'category', data: months },
+                    yAxis: { type: 'value', name: '金额 (万元)', axisLabel: { formatter: (val) => val.toFixed(0) +
+                            '万' } },
+                    series: [{
+                        name: '签单',
+                        type: 'bar',
+                        barWidth: '20%',
+                        data: ordersWan,
+                        itemStyle: { color: '#3b82f6', borderRadius: [4, 4, 0, 0] },
+                        label: { show: true, position: 'top', formatter: p => p.value.toFixed(1) + '万' }
+                    }, {
+                        name: '开票',
+                        type: 'bar',
+                        barWidth: '20%',
+                        data: invoicesWan,
+                        itemStyle: { color: '#f59e0b', borderRadius: [4, 4, 0, 0] },
+                        label: { show: true, position: 'top', formatter: p => p.value.toFixed(1) + '万' }
+                    }, {
+                        name: '回款',
+                        type: 'bar',
+                        barWidth: '20%',
+                        data: collectionsWan,
+                        itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] },
+                        label: { show: true, position: 'top', formatter: p => p.value.toFixed(1) + '万' }
+                    }]
+                });
+
+                const statsDiv = document.getElementById('combinedStats');
+                if (statsDiv) {
+                    const totalOrder = orders.reduce((a, b) => a + b, 0) / 10000;
+                    const totalInvoice = invoices.reduce((a, b) => a + b, 0) / 10000;
+                    const totalCollection = collections.reduce((a, b) => a + b, 0) / 10000;
+                    statsDiv.innerHTML = `
+                                <span>📝 签单总额: ${totalOrder.toFixed(2)} 万元</span>
+                                <span>🧾 开票总额: ${totalInvoice.toFixed(2)} 万元</span>
+                                <span>💰 回款总额: ${totalCollection.toFixed(2)} 万元</span>
+                            `;
+                }
+            }
+
+            function renderSalesmanChart(view) {
+                const dom = document.getElementById('salesmanBar');
+                if (!dom) return;
+                if (salesmanChartInstance) salesmanChartInstance.dispose();
+                salesmanChartInstance = echarts.init(dom);
+                let dataList = view.salesmenList.filter(s => s.name !== "尤文辉");
+                let targets = [],
+                    actuals = [],
+                    names = [];
+                dataList.forEach(s => {
+                    const { actual, target } = getActualAndTargetForSalesman(s, view);
+                    names.push(s.name);
+                    actuals.push(actual);
+                    targets.push(target);
+                });
+                if (names.length === 0) {
+                    salesmanChartInstance.setOption({
+                        title: { text: '无数据（尤文辉已过滤）', left: 'center', top: 'center',
+                            textStyle: { color: '#94a3b8', fontSize: 14 } }
+                    });
+                    return;
+                }
+                const seriesName = view.isMonthAgg ? '月度目标' : (view.isQuarterAgg ? '季度目标' : '年度目标');
+                salesmanChartInstance.setOption({
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    legend: { data: [seriesName, '实际回款'], left: 'left' },
+                    xAxis: { type: 'category', data: names, axisLabel: { rotate: 15 } },
+                    yAxis: { type: 'value', name: '金额 (元)' },
+                    series: [
+                        { name: seriesName, type: 'bar', data: targets, itemStyle: { color: '#94a3b8',
+                                borderRadius: [6, 6, 0, 0] } },
+                        { name: '实际回款', type: 'bar', data: actuals, itemStyle: { color: '#3b82f6',
+                                borderRadius: [6, 6, 0, 0] }, label: { show: true, position: 'top',
+                                formatter: p => '¥' + p.value.toLocaleString() } }
+                    ]
+                });
+            }
+
+            function renderProgressBars(view) {
+                const container = document.getElementById('progressBarsContainer');
+                if (!container) return;
+                let list = view.salesmenList.filter(s => s.name !== "尤文辉");
+                if (list.length === 0) {
+                    container.innerHTML = '<div class="no-data-tip">无数据</div>';
+                    return;
+                }
+
+                const items = list.map(s => {
+                    const { actual, target } = getActualAndTargetForSalesman(s, view);
+                    const rate = target > 0 ? (actual / target * 100) : 0;
+                    return { salesman: s, actual, target, rate };
+                });
+
+                items.sort((a, b) => b.rate - a.rate);
+
+                const html = items.map((item, index) => {
+                    const s = item.salesman;
+                    const actual = item.actual;
+                    const target = item.target;
+                    const rate = item.rate;
+                    const rank = index + 1;
+                    const barColor = rate >= 100 ? '#10b981' : (rate >= 60 ? '#facc15' : '#f97316');
+                    return `<div style="margin-bottom:12px;">
+                                <span style="font-weight:600;">${rank}. ${s.region || s.name} · ${s.name}</span>
+                                <span style="float:right;">${rate.toFixed(1)}%</span>
+                                <div class="progress-bar-bg">
+                                    <div class="progress-fill" style="width:${Math.min(rate,100)}%; background:${barColor};"></div>
+                                </div>
+                                <span style="font-size:11px;">目标 ${target.toLocaleString()} → 实绩 ${actual.toLocaleString()}</span>
+                            </div>`;
+                }).join('');
+                container.innerHTML = html;
+            }
+
+            function renderHistoryChart(view) {
+                const dom = document.getElementById('historyChart');
+                const note = document.getElementById('historyNote');
+                if (!dom) return;
+                if (historyChartInstance) historyChartInstance.dispose();
+                historyChartInstance = echarts.init(dom);
+                if (view.type === "personal" && !view.isMonthAgg && !view.isQuarterAgg && view.currentSalesman) {
+                    const s = view.currentSalesman;
+                    const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月'];
+                    const values = months.map(m => {
+                        const md = s.months[m];
+                        if (!md) return 0;
+                        if (view.categoryFilter === "__ALL__") return md.collection;
+                        let sum = 0;
+                        const cats = view.categoryFilters.length > 0 ? view.categoryFilters : allCategories;
+                        cats.forEach(cat => sum += md.categories[cat] || 0);
+                        return sum;
+                    });
+                    let cum = 0;
+                    const cumulatives = values.map(v => { cum += v; return cum; });
+                    historyChartInstance.setOption({
+                        tooltip: { trigger: 'axis' },
+                        xAxis: { type: 'category', data: months },
+                        yAxis: { type: 'value', name: '累计回款 (元)' },
+                        series: [{ type: 'line', data: cumulatives, smooth: false, lineStyle: { color: '#8b5cf6',
+                                width: 3 }, areaStyle: { opacity: 0.1 }, label: { show: true } }]
+                    });
+                    if (note) note.innerText =
+                        `${s.name} 累计回款趋势 (1-7月) ${view.categoryFilter !== "__ALL__" ? '· 类别:'+view.categoryFilter : ''}`;
+                } else {
+                    const history = [{ year: "2023", actual: 1499222.85 }, { year: "2024", actual: 2256576.92 },
+                    { year: "2025", actual: 2436863.78 }];
+                    const total = view.collection;
+                    const years = history.map(h => h.year);
+                    const values = history.map(h => h.actual);
+                    years.push('2026 当前');
+                    values.push(total);
+                    historyChartInstance.setOption({
+                        tooltip: { trigger: 'axis', formatter: (params) =>
+                                `${params[0].axisValue}<br/>金额: ¥${params[0].value.toLocaleString()}` },
+                        xAxis: { type: 'category', data: years },
+                        yAxis: { type: 'value', name: '金额 (万元)', axisLabel: { formatter: (val) => (val /
+                                    10000).toFixed(0) + '万' } },
+                        series: [{ type: 'bar', data: values, itemStyle: { color: '#2dd4bf',
+                                borderRadius: [8, 8, 0, 0] }, label: { show: true, position: 'top',
+                                formatter: p => '¥' + (p.value / 10000).toFixed(1) + '万' } }]
+                    });
+                    if (note) note.innerText =
+                        `近三年全年实绩 vs 当前视图回款 ${(total/10000).toFixed(1)}万 ${view.categoryFilter !== "__ALL__" ? '· 类别:'+view.categoryFilter : ''}`;
+                }
+            }
+
+            function renderAnalysis(view) {
+                const container = document.getElementById('analysisContent');
+                if (!view || view.salesmenList.length === 0) {
+                    container.innerHTML = '<p>暂无数据，请调整筛选条件。</p>';
+                    return;
+                }
+
+                const totalCollection = view.collection;
+                const totalOrder = view.order;
+                const totalInvoice = view.invoice;
+                const annualTarget = view.annualTarget;
+                const collectionRate = annualTarget > 0 ? (totalCollection / annualTarget * 100).toFixed(1) : "0";
+                const orderRate = annualTarget > 0 ? (totalOrder / annualTarget * 100).toFixed(1) : "0";
+                const invoiceRate = annualTarget > 0 ? (totalInvoice / annualTarget * 100).toFixed(1) : "0";
+
+                const categories = view.incomeCategories;
+                let totalIncome = categories.reduce((s, c) => s + c.amount, 0);
+                let topCategory = categories.length > 0 ? categories.reduce((a, b) => a.amount > b.amount ? a : b) : { name: '无',
+                    amount: 0 };
+                let topCategoryPercent = totalIncome > 0 ? (topCategory.amount / totalIncome * 100).toFixed(1) : "0";
+
+                const topPerformer = getTopPerformer(view);
+                const records = view.monthlyRecords;
+                let highestMonth = records.length > 0 ? records.reduce((a, b) => a.collection > b.collection ? a : b) : { month: '无',
+                    collection: 0 };
+
+                const scope = view.type === "personal" ? "个人" : "团队";
+                const catLabel = view.categoryFilter !== "__ALL__" ? ` (类别: ${view.categoryFilter})` : "";
+
+                let html = `<div class="analysis-grid">`;
+                html += `<div class="analysis-item">
+                            <h4>📈 整体表现${catLabel}</h4>
+                            <p>${scope}年度目标 <strong>${annualTarget.toLocaleString()}</strong> 元，实际回款 <strong>${totalCollection.toLocaleString()}</strong> 元，完成率 <strong style="color:#3b82f6; font-size:1.1em;">${collectionRate}%</strong>。</p>
+                            <p>签单总额 <strong>${totalOrder.toLocaleString()}</strong> 元（完成率 ${orderRate}%），开票总额 <strong>${totalInvoice.toLocaleString()}</strong> 元（完成率 ${invoiceRate}%）。</p>
+                        </div>`;
+                html += `<div class="analysis-item">
+                            <h4>🏆 业务员与结构</h4>
+                            <p>收入核心为 <strong>${topCategory.name}</strong>，占比 <strong>${topCategoryPercent}%</strong>。</p>`;
+                if (topPerformer) {
+                    html +=
+                        `<p>最佳业务员：<strong>${topPerformer.name}</strong>（回款 ${topPerformer.actual.toLocaleString()} 元，完成率 ${topPerformer.rate.toFixed(1)}%）</p>`;
+                } else {
+                    html += `<p>暂无活跃业务员数据。</p>`;
+                }
+                html += `</div>`;
+                html += `<div class="analysis-item" style="grid-column: 1 / -1;">
+                            <h4>📊 趋势洞察</h4>
+                            <p>月度回款最高为 <strong>${highestMonth.month}</strong>（${highestMonth.collection.toLocaleString()} 元）。当前整体呈稳定发展态势，建议持续关注 <strong>${topCategory.name}</strong> 业务的增长潜力。</p>
+                        </div>`;
+                html += `</div>`;
+                container.innerHTML = html;
+            }
+
+            function updateFilterHint() {
+                const hintSpan = document.getElementById('activeFilterHint');
+                if (hintSpan) {
+                    let salesmanText = currentSalesmanFilter === "__ALL__" ? "全部业务员" : currentSalesmanFilter;
+                    let quarterText = currentQuarterFilters.includes('__ALL__') || currentQuarterFilters.length === 0 ?
+                        "全部季度" : currentQuarterFilters.join('+');
+                    let monthText = currentMonthFilters.includes('__ALL__') || currentMonthFilters.length === 0 ?
+                        "全部月份" : currentMonthFilters.join('+');
+                    let categoryText = currentCategoryFilters.includes('__ALL__') || currentCategoryFilters.length ===
+                        0 ? "全部类别" : currentCategoryFilters.join('+');
+                    hintSpan.innerText = `当前：${salesmanText} · ${quarterText} · ${monthText} · ${categoryText}`;
+                }
+            }
+
+            function refreshSlicerOptions() {
+                const selectSales = document.getElementById('salesmanSlicer');
+                if (selectSales) {
+                    let options = ['<option value="__ALL__">📌 全部业务员（汇总）</option>'];
+                    currentSalesmen.forEach(s => options.push(`<option value="${s.name}">${s.name}</option>`));
+                    selectSales.innerHTML = options.join('');
+                    if (currentSalesmanFilter !== "__ALL__" && currentSalesmen.some(s => s.name === currentSalesmanFilter))
+                        selectSales.value = currentSalesmanFilter;
+                    else selectSales.value = "__ALL__";
+                }
+            }
+
+            function renderAll() {
+                const view = getCurrentViewData();
+                if (!view) {
+                    document.getElementById('kpiContainer').innerHTML = '<div class="kpi-card">无数据，请调整筛选条件</div>';
+                    document.getElementById('analysisContent').innerHTML = '<p>暂无数据，请调整筛选条件。</p>';
+                    disposeCharts();
+                    return;
+                }
+                disposeCharts();
+                renderKPI(view);
+                renderPieChart(view);
+                renderCombinedChart(view);
+                renderSalesmanChart(view);
+                renderProgressBars(view);
+                renderHistoryChart(view);
+                renderAnalysis(view);
+                updateFilterHint();
+            }
+
+            // ===================== 数据更新 =====================
+            function updateData(newData) {
+                currentSalesmen = newData.salesmen;
+                currentOrderQuarter = newData.orderQuarter;
+                currentInvoiceQuarter = newData.invoiceQuarter;
+                currentCompanyAnnualTarget = newData.companyAnnualTarget || defaultCompanyAnnualTarget;
+                currentQ1TargetTotal = newData.q1TargetTotal || defaultQ1TargetTotal;
+                currentQ2TargetTotal = newData.q2TargetTotal || defaultQ2TargetTotal;
+                currentQ3TargetTotal = newData.q3TargetTotal || defaultQ3TargetTotal;
+                // Q4目标保持默认
+                currentQ4TargetTotal = defaultQ4TargetTotal;
+
+                currentSalesmanFilter = "__ALL__";
+                setAllCheckboxes('quarter', true);
+                setAllCheckboxes('month', true);
+                setAllCheckboxes('category', true);
+                currentQuarterFilters = ['__ALL__'];
+                currentMonthFilters = ['__ALL__'];
+                currentCategoryFilters = ['__ALL__'];
+                refreshSlicerOptions();
+                renderAll();
+            }
+
+            function setAllCheckboxes(group, checked) {
+                const container = document.querySelector(`.chk-group[data-group="${group}"]`);
+                if (!container) return;
+                const inputs = container.querySelectorAll('input[type="checkbox"]');
+                inputs.forEach(chk => chk.checked = checked);
+            }
+
+            function loadDefaultData() {
+                const salesmen = JSON.parse(JSON.stringify(defaultSalesmen));
+                salesmen.forEach(s => {
+                    let q1 = 0,
+                        q2 = 0,
+                        q3 = 0;
+                    quarterMonths.Q1.forEach(m => { if (s.months[m]) q1 += s.months[m].collection; });
+                    quarterMonths.Q2.forEach(m => { if (s.months[m]) q2 += s.months[m].collection; });
+                    quarterMonths.Q3.forEach(m => { if (s.months[m]) q3 += s.months[m].collection; });
+                    s.q1Actual = q1;
+                    s.q2Actual = q2;
+                    s.q3Actual = q3;
+                });
+
+                const monthTotal = {};
+                salesmen.forEach(s => {
+                    for (let m in s.months) {
+                        if (!monthTotal[m]) monthTotal[m] = 0;
+                        monthTotal[m] += s.months[m].collection;
+                    }
+                });
+                const quarterTotal = { Q1: 0, Q2: 0, Q3: 0 };
+                quarterMonths.Q1.forEach(m => quarterTotal.Q1 += monthTotal[m] || 0);
+                quarterMonths.Q2.forEach(m => quarterTotal.Q2 += monthTotal[m] || 0);
+                quarterMonths.Q3.forEach(m => quarterTotal.Q3 += monthTotal[m] || 0);
+
+                salesmen.forEach(s => {
+                    for (let m in s.months) {
+                        const q = monthToQuarter[m];
+                        const monthColl = s.months[m].collection;
+                        const totalColl = monthTotal[m] || 0;
+                        const quarterColl = quarterTotal[q] || 0;
+                        if (totalColl > 0 && quarterColl > 0) {
+                            const monthOrder = defaultOrderQuarter[q] * (totalColl / quarterColl);
+                            const monthInvoice = defaultInvoiceQuarter[q] * (totalColl / quarterColl);
+                            s.months[m].order = monthOrder * (monthColl / totalColl);
+                            s.months[m].invoice = monthInvoice * (monthColl / totalColl);
+                        } else {
+                            s.months[m].order = 0;
+                            s.months[m].invoice = 0;
+                        }
+                    }
+                });
+
+                const newData = {
+                    salesmen: salesmen,
+                    orderQuarter: { ...defaultOrderQuarter },
+                    invoiceQuarter: { ...defaultInvoiceQuarter },
+                    companyAnnualTarget: defaultCompanyAnnualTarget,
+                    q1TargetTotal: defaultQ1TargetTotal,
+                    q2TargetTotal: defaultQ2TargetTotal,
+                    q3TargetTotal: defaultQ3TargetTotal
+                };
+                updateData(newData);
+            }
+
+            // ===================== 多选事件处理 =====================
+            function setupMultiSelect() {
+                document.querySelectorAll('.chk-group').forEach(group => {
+                    const inputs = group.querySelectorAll('input[type="checkbox"]');
+                    inputs.forEach(chk => {
+                        chk.addEventListener('change', function(e) {
+                            const isAll = this.value === '__ALL__';
+                            const isChecked = this.checked;
+
+                            if (isAll) {
+                                if (isChecked) {
+                                    inputs.forEach(other => {
+                                        if (other.value !== '__ALL__') other.checked = false;
+                                    });
+                                }
+                            } else {
+                                const allChk = group.querySelector('input[value="__ALL__"]');
+                                if (allChk && allChk.checked) {
+                                    allChk.checked = false;
+                                }
+                                const otherChecked = Array.from(inputs).some(inp => inp.value !== '__ALL__' && inp
+                                    .checked);
+                                if (!otherChecked) {
+                                    if (allChk) allChk.checked = true;
+                                }
+                            }
+
+                            updateFiltersFromCheckboxes();
+                            renderAll();
+                        });
+                    });
+                });
+            }
+
+            function updateFiltersFromCheckboxes() {
+                const quarterGroup = document.querySelector('.chk-group[data-group="quarter"]');
+                if (quarterGroup) {
+                    const checked = Array.from(quarterGroup.querySelectorAll('input:checked')).map(el => el.value);
+                    currentQuarterFilters = checked.length > 0 ? checked : ['__ALL__'];
+                    if (currentQuarterFilters.includes('__ALL__')) {
+                        currentQuarterFilters = ['__ALL__'];
+                        quarterGroup.querySelectorAll('input').forEach(el => {
+                            if (el.value === '__ALL__') el.checked = true;
+                            else el.checked = false;
+                        });
+                    }
+                }
+
+                const monthGroup = document.querySelector('.chk-group[data-group="month"]');
+                if (monthGroup) {
+                    const checked = Array.from(monthGroup.querySelectorAll('input:checked')).map(el => el.value);
+                    currentMonthFilters = checked.length > 0 ? checked : ['__ALL__'];
+                    if (currentMonthFilters.includes('__ALL__')) {
+                        currentMonthFilters = ['__ALL__'];
+                        monthGroup.querySelectorAll('input').forEach(el => {
+                            if (el.value === '__ALL__') el.checked = true;
+                            else el.checked = false;
+                        });
+                    }
+                }
+
+                const catGroup = document.querySelector('.chk-group[data-group="category"]');
+                if (catGroup) {
+                    const checked = Array.from(catGroup.querySelectorAll('input:checked')).map(el => el.value);
+                    currentCategoryFilters = checked.length > 0 ? checked : ['__ALL__'];
+                    if (currentCategoryFilters.includes('__ALL__')) {
+                        currentCategoryFilters = ['__ALL__'];
+                        catGroup.querySelectorAll('input').forEach(el => {
+                            if (el.value === '__ALL__') el.checked = true;
+                            else el.checked = false;
+                        });
+                    }
+                }
+            }
+
+            // ===================== 事件绑定 =====================
+            function bindEvents() {
+                const selectSales = document.getElementById('salesmanSlicer');
+                if (selectSales) {
+                    selectSales.addEventListener('change', (e) => {
+                        currentSalesmanFilter = e.target.value;
+                        renderAll();
+                    });
+                }
+
+                const resetBtn = document.getElementById('resetSlicerBtn');
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        if (selectSales) selectSales.value = "__ALL__";
+                        currentSalesmanFilter = "__ALL__";
+                        setAllCheckboxes('quarter', true);
+                        setAllCheckboxes('month', true);
+                        setAllCheckboxes('category', true);
+                        currentQuarterFilters = ['__ALL__'];
+                        currentMonthFilters = ['__ALL__'];
+                        currentCategoryFilters = ['__ALL__'];
+                        renderAll();
+                    });
+                }
+            }
+
+            // ===================== PDF 导出 =====================
+            function setupExport() {
+                document.getElementById('exportPdfBtn').addEventListener('click', function() {
+                    const btn = this;
+                    btn.disabled = true;
+                    btn.innerText = '⏳ 生成中…';
+                    const panel = document.getElementById('dashboardPanel');
+                    html2canvas(panel, {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        backgroundColor: '#ffffff',
+                        windowWidth: panel.scrollWidth,
+                        windowHeight: panel.scrollHeight
+                    }).then(canvas => {
+                        const imgData = canvas.toDataURL('image/png');
+                        const { jsPDF } = window.jspdf;
+                        const pdf = new jsPDF('l', 'mm', 'a3');
+                        const pdfWidth = pdf.internal.pageSize.getWidth();
+                        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                        pdf.save('客服部创收数据看板.pdf');
+                        btn.disabled = false;
+                        btn.innerText = '📄 导出 PDF';
+                    }).catch(err => {
+                        alert('导出失败：' + err.message);
+                        btn.disabled = false;
+                        btn.innerText = '📄 导出 PDF';
+                    });
+                });
+            }
+
+            // ===================== 初始化 =====================
+            function init() {
+                loadDefaultData();
+                setupMultiSelect();
+                bindEvents();
+                setupExport();
+                window.addEventListener('resize', () => {
+                    if (pieChartInstance) pieChartInstance.resize();
+                    if (combinedChartInstance) combinedChartInstance.resize();
+                    if (salesmanChartInstance) salesmanChartInstance.resize();
+                    if (historyChartInstance) historyChartInstance.resize();
+                });
+            }
+
+            window.addSalesman = function(salesmanObj) {
+                currentSalesmen.push(salesmanObj);
+                refreshSlicerOptions();
+                renderAll();
+            };
+
+            init();
+
+        })();
+    </script>
+
+</body>
+</html>
